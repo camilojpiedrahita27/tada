@@ -1,0 +1,1276 @@
+<!doctype html>
+<html lang="es-CO" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>tadá! — Segmentación dinámica + timing perfecto (E-commerce)</title>
+  <meta name="description" content="tadá! organiza clientes por su comportamiento en el tiempo y los mueve automáticamente entre segmentos. Para E-commerce Managers." />
+
+  <meta property="og:title" content="tadá! — Segmentación dinámica + timing perfecto" />
+  <meta property="og:description" content="Para E-commerce Managers. Segmentación que se mueve sola: valor + tiempo + comportamiento. Prototipo interactivo." />
+  <meta property="og:type" content="website" />
+
+  <style>
+    :root{
+      /* Dark */
+      --bg: #07080b;
+      --bg2: #0b0d12;
+      --panel: rgba(255,255,255,.06);
+      --panel2: rgba(255,255,255,.08);
+      --text: rgba(255,255,255,.92);
+      --muted: rgba(255,255,255,.68);
+      --subtle: rgba(255,255,255,.45);
+      --line: rgba(255,255,255,.12);
+      --shadow: 0 18px 60px rgba(0,0,0,.45);
+
+      --accent: #a78bfa;
+      --accent2: #22d3ee;
+      --accent3: #34d399;
+      --warn: #fb7185;
+      --gold: #fbbf24;
+
+      --radius: 18px;
+      --radius2: 26px;
+
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      --focus: 0 0 0 4px rgba(34,211,238,.22);
+    }
+
+    /* Light theme override */
+    html[data-theme="light"]{
+      --bg: #f7f8fb;
+      --bg2: #ffffff;
+      --panel: rgba(10,12,18,.05);
+      --panel2: rgba(10,12,18,.07);
+      --text: rgba(10,12,18,.92);
+      --muted: rgba(10,12,18,.64);
+      --subtle: rgba(10,12,18,.45);
+      --line: rgba(10,12,18,.12);
+      --shadow: 0 18px 60px rgba(0,0,0,.10);
+      --focus: 0 0 0 4px rgba(167,139,250,.18);
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: var(--sans);
+      background:
+        radial-gradient(1200px 900px at 15% 10%, rgba(167,139,250,.20), transparent 60%),
+        radial-gradient(900px 800px at 80% 15%, rgba(34,211,238,.14), transparent 55%),
+        radial-gradient(950px 900px at 55% 90%, rgba(52,211,153,.10), transparent 60%),
+        linear-gradient(180deg, var(--bg), var(--bg2));
+      color: var(--text);
+      overflow-x:hidden;
+    }
+
+    a{color:inherit; text-decoration:none}
+    button, input{font-family: inherit}
+    .container{ width:min(1140px, calc(100% - 48px)); margin:0 auto; }
+
+    /* Accessibility */
+    :focus-visible{ outline: none; box-shadow: var(--focus); border-radius: 12px; }
+    .sr-only{
+      position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+      overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
+    }
+
+    /* Topbar */
+    .topbar{
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      background: color-mix(in srgb, var(--bg2) 62%, transparent);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar-inner{
+      display:flex; align-items:center; justify-content:space-between;
+      padding: 14px 0; gap: 12px;
+    }
+    .brand{ display:flex; align-items:center; gap:10px; font-weight: 760; letter-spacing:.2px; }
+    .logo{
+      width: 34px; height: 34px; border-radius: 12px;
+      background: linear-gradient(135deg, rgba(167,139,250,.95), rgba(34,211,238,.75));
+      box-shadow: 0 12px 30px rgba(167,139,250,.16);
+      position:relative; overflow:hidden;
+    }
+    .logo::after{
+      content:""; position:absolute; inset:-40%;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.55), transparent 55%);
+      transform: rotate(25deg); opacity: .7;
+    }
+
+    .nav{
+      display:flex; align-items:center; gap: 6px;
+      color: var(--muted); font-size: 14px;
+      padding: 6px; border:1px solid var(--line);
+      background: color-mix(in srgb, var(--panel) 70%, transparent);
+      border-radius: 999px;
+    }
+    .nav a{
+      padding: 8px 10px; border-radius: 999px;
+      transition: background .15s ease, color .15s ease;
+    }
+    .nav a:hover{ background: color-mix(in srgb, var(--panel2) 70%, transparent); color: var(--text); }
+
+    .actions{ display:flex; align-items:center; gap:10px; }
+
+    .btn{
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--panel) 70%, transparent);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      cursor:pointer;
+      transition: transform .15s ease, background .15s ease, border-color .15s ease;
+      user-select:none;
+      display:inline-flex; align-items:center; gap:10px;
+    }
+    .btn:hover{ transform: translateY(-1px); background: color-mix(in srgb, var(--panel2) 85%, transparent); border-color: color-mix(in srgb, var(--line) 70%, rgba(255,255,255,.30)); }
+    .btn.primary{
+      border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+      background: linear-gradient(135deg,
+        color-mix(in srgb, var(--accent) 25%, transparent),
+        color-mix(in srgb, var(--accent2) 14%, transparent)
+      );
+      box-shadow: 0 16px 55px rgba(167,139,250,.10);
+    }
+    .btn.ghost{ background: transparent; }
+    .pill{
+      font-family: var(--mono);
+      font-size: 12px;
+      color: color-mix(in srgb, var(--text) 85%, transparent);
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--panel) 65%, transparent);
+      padding: 6px 10px;
+      border-radius: 999px;
+      display:inline-flex; gap:8px; align-items:center;
+    }
+    .dot{ width:8px; height:8px; border-radius:99px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent);
+    }
+
+    /* Hero */
+    header.hero{ padding: 58px 0 24px; }
+    .hero-grid{
+      display:grid; grid-template-columns: 1.1fr .9fr;
+      gap: 22px; align-items: start;
+    }
+    @media (max-width: 980px){
+      .hero-grid{ grid-template-columns: 1fr; }
+      .nav{ display:none; }
+    }
+
+    .headline{
+      margin: 12px 0 10px;
+      font-size: clamp(36px, 4.6vw, 58px);
+      line-height: 1.02;
+      letter-spacing: -1.0px;
+    }
+    .lead{
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.6;
+      max-width: 62ch;
+      margin: 0 0 18px;
+    }
+    .hero-actions{
+      display:flex; gap:12px; flex-wrap:wrap;
+      margin-top: 8px;
+      align-items:center;
+    }
+    .micro{
+      margin-top: 12px;
+      color: var(--subtle);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    /* Panel */
+    .panel{
+      background: color-mix(in srgb, var(--panel) 80%, transparent);
+      border: 1px solid var(--line);
+      border-radius: var(--radius2);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .panel-inner{ padding: 16px; }
+    .panel-head{
+      display:flex; justify-content:space-between; gap:12px; align-items:flex-start;
+      padding: 14px 16px 0;
+    }
+    .panel-title{ font-weight: 780; letter-spacing:-.2px; }
+    .panel-sub{ color: var(--muted); font-size: 13px; margin-top: 4px; line-height:1.45; }
+
+    /* Interactive demo */
+    .demo{
+      position: relative;
+      background:
+        radial-gradient(circle at 15% 20%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 60%),
+        radial-gradient(circle at 85% 18%, color-mix(in srgb, var(--accent2) 13%, transparent), transparent 55%),
+        radial-gradient(circle at 60% 88%, color-mix(in srgb, var(--accent3) 10%, transparent), transparent 60%),
+        color-mix(in srgb, var(--panel) 65%, transparent);
+    }
+
+    .kpis{ display:grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px 16px 10px; }
+    @media (max-width: 520px){ .kpis{ grid-template-columns: 1fr; } }
+    .kpi{
+      padding: 12px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--bg2) 35%, transparent);
+    }
+    .kpi .num{ font-weight: 800; font-size: 20px; letter-spacing: -0.2px; }
+    .kpi .lbl{ margin-top: 4px; color: var(--muted); font-size: 12px; line-height:1.35; }
+
+    .seg-grid{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      padding: 0 16px 14px;
+    }
+
+    .control-row{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 520px){ .control-row{ grid-template-columns: 1fr; } }
+
+    .control{
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--bg2) 35%, transparent);
+      border-radius: 16px;
+      padding: 12px;
+    }
+    .control label{
+      display:flex; justify-content:space-between; gap: 10px;
+      color: var(--muted); font-size: 12px;
+      margin-bottom: 10px;
+    }
+    .control label .value{
+      font-family: var(--mono);
+      color: color-mix(in srgb, var(--text) 86%, transparent);
+    }
+    input[type="range"]{
+      width: 100%;
+      accent-color: var(--accent2);
+    }
+
+    .signals{
+      display:flex; flex-wrap:wrap; gap: 8px;
+      padding: 10px 0 0;
+    }
+    .chip{
+      padding: 8px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--panel) 70%, transparent);
+      color: color-mix(in srgb, var(--text) 85%, transparent);
+      font-size: 13px;
+      cursor:pointer;
+      user-select:none;
+      transition: transform .12s ease, background .12s ease, border-color .12s ease;
+    }
+    .chip:hover{ transform: translateY(-1px); border-color: color-mix(in srgb, var(--line) 60%, rgba(255,255,255,.25)); }
+    .chip.active{
+      border-color: color-mix(in srgb, var(--accent2) 55%, transparent);
+      background: color-mix(in srgb, var(--accent2) 14%, transparent);
+    }
+
+    .result{
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--bg2) 35%, transparent);
+      border-radius: 18px;
+      padding: 12px;
+      display:grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .badge{
+      display:inline-flex; align-items:center; gap:8px;
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--panel) 70%, transparent);
+      padding: 8px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      width: fit-content;
+    }
+    .badge .mini-dot{
+      width:8px; height:8px; border-radius:99px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent2) 12%, transparent);
+    }
+
+    .actionbox{
+      padding: 12px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: linear-gradient(135deg,
+        color-mix(in srgb, var(--accent) 14%, transparent),
+        color-mix(in srgb, var(--accent2) 10%, transparent)
+      );
+    }
+    .actionbox .t{ font-weight: 760; letter-spacing:-.1px; }
+    .actionbox .d{ color: var(--muted); font-size: 13px; margin-top: 4px; line-height:1.5; }
+
+    .explain{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    .explain .row{
+      display:flex; justify-content:space-between; gap:10px; align-items:center;
+      padding: 10px 10px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--panel) 70%, transparent);
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .explain .row b{ color: color-mix(in srgb, var(--text) 88%, transparent); font-weight: 760; }
+
+    /* Sections */
+    section{ padding: 26px 0; }
+    .section-title{
+      display:flex; justify-content:space-between; align-items:end; gap:12px;
+      margin-bottom: 12px;
+    }
+    h2{ margin:0; font-size: 22px; letter-spacing:-.2px; }
+    .hint{ color: var(--subtle); font-size: 13px; line-height:1.4; }
+
+    /* Scrollytelling: steps */
+    .story{
+      display:grid;
+      grid-template-columns: .9fr 1.1fr;
+      gap: 12px;
+      align-items:start;
+    }
+    @media (max-width: 980px){ .story{ grid-template-columns: 1fr; } }
+
+    .sticky{
+      position: sticky;
+      top: 82px;
+      align-self: start;
+      padding: 14px;
+    }
+    @media (max-width: 980px){ .sticky{ position: relative; top: auto; } }
+
+    .progress{
+      display:flex; gap:10px; align-items:center;
+      color: var(--muted); font-size: 13px; margin-top: 12px;
+    }
+    .bar{
+      flex:1; height: 8px; border-radius: 999px;
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--panel) 70%, transparent);
+      overflow:hidden;
+    }
+    .bar > span{
+      display:block; height:100%;
+      width: 20%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 999px;
+      transition: width .25s ease;
+    }
+
+    .cards{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .step-card{
+      padding: 14px;
+      border-radius: var(--radius);
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--panel) 75%, transparent);
+      cursor: pointer;
+      transition: transform .15s ease, border-color .15s ease, background .15s ease;
+    }
+    .step-card:hover{ transform: translateY(-1px); border-color: color-mix(in srgb, var(--line) 60%, rgba(255,255,255,.30)); }
+    .step-card.active{
+      background: linear-gradient(135deg,
+        color-mix(in srgb, var(--accent) 16%, transparent),
+        color-mix(in srgb, var(--accent2) 10%, transparent)
+      );
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+    }
+    .step-top{ display:flex; justify-content:space-between; gap:10px; }
+    .step-num{
+      font-family: var(--mono);
+      font-size: 12px;
+      color: color-mix(in srgb, var(--text) 80%, transparent);
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--bg2) 25%, transparent);
+      padding: 6px 10px;
+      border-radius: 999px;
+      width: fit-content;
+    }
+    .step-title{ font-weight: 780; letter-spacing:-.2px; margin-top: 8px; }
+    .step-desc{ color: var(--muted); font-size: 13px; line-height:1.55; margin-top: 6px; }
+    .step-list{ margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; line-height:1.6; }
+    .step-list li{ margin: 6px 0; }
+
+    /* Feature blocks */
+    .feature-grid{
+      display:grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 980px){ .feature-grid{ grid-template-columns: 1fr; } }
+
+    .feature{
+      padding: 16px;
+      border-radius: var(--radius2);
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--panel) 75%, transparent);
+    }
+    .icon{
+      width: 40px; height: 40px; border-radius: 16px;
+      display:flex; align-items:center; justify-content:center;
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--bg2) 30%, transparent);
+      margin-bottom: 10px;
+      font-family: var(--mono);
+    }
+    .feature h3{ margin: 0 0 6px; font-size: 15px; }
+    .feature p{ margin: 0; color: var(--muted); font-size: 13px; line-height:1.55; }
+
+    /* Social proof */
+    .logos{
+      display:flex; flex-wrap:wrap; gap: 10px;
+      margin-top: 10px;
+    }
+    .logo-pill{
+      padding: 10px 12px;
+      border-radius: 999px;
+      border: 1px dashed var(--line);
+      background: color-mix(in srgb, var(--panel) 60%, transparent);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    /* FAQ */
+    details{
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--panel) 70%, transparent);
+      border-radius: var(--radius);
+      padding: 12px 12px;
+    }
+    details summary{
+      cursor:pointer;
+      font-weight: 760;
+      letter-spacing:-.15px;
+      list-style:none;
+    }
+    details summary::-webkit-details-marker{ display:none; }
+    details p{
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height:1.65;
+    }
+    .faq{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    /* Contact */
+    .contact{
+      display:flex; justify-content:space-between; align-items:center;
+      gap: 14px; flex-wrap:wrap;
+      padding: 16px;
+    }
+    .field{
+      width:min(340px, 80vw);
+      padding:11px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--bg2) 30%, transparent);
+      color: var(--text);
+      outline:none;
+    }
+
+    /* Footer */
+    footer{
+      padding: 34px 0 40px;
+      color: var(--subtle);
+      font-size: 13px;
+      border-top: 1px solid var(--line);
+      margin-top: 20px;
+    }
+    .foot{ display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:center; }
+
+    /* Floating CTA */
+    .floating{
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      width: min(760px, calc(100% - 26px));
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap: 10px;
+      padding: 10px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--bg2) 70%, transparent);
+      backdrop-filter: blur(14px);
+      box-shadow: var(--shadow);
+    }
+    .floating .left{
+      display:flex; align-items:center; gap:10px; padding-left: 8px;
+      color: var(--muted); font-size: 13px;
+    }
+    .floating .right{ display:flex; align-items:center; gap:10px; }
+    .floating .tiny{
+      font-family: var(--mono);
+      font-size: 12px;
+      color: color-mix(in srgb, var(--text) 75%, transparent);
+    }
+    .floating.hide{ display:none; }
+
+    @media (prefers-reduced-motion: reduce){
+      *{ transition:none !important; animation:none !important; scroll-behavior:auto !important; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="topbar">
+    <div class="container">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="logo" aria-hidden="true"></div>
+          <div>tadá!</div>
+          <span class="pill" title="Timing perfecto + segmentación que se mueve sola">
+            <span class="dot"></span> moments, not blasts
+          </span>
+        </div>
+
+        <nav class="nav" aria-label="Navegación">
+          <a href="#prototipo">Prototipo</a>
+          <a href="#metodologia">Metodología</a>
+          <a href="#por-que">Por qué</a>
+          <a href="#faq">FAQ</a>
+          <a href="#contacto">Contacto</a>
+        </nav>
+
+        <div class="actions">
+          <button class="btn ghost" id="themeToggle" aria-label="Cambiar tema">
+            <span aria-hidden="true">◐</span>
+            Tema
+          </button>
+          <a class="btn primary" href="#contacto">
+            Probar con mi data <span aria-hidden="true">→</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <header class="hero">
+    <div class="container">
+      <div class="hero-grid">
+        <div>
+          <span class="pill">Para E-commerce Managers · UX first</span>
+
+          <!-- UPDATED HERO -->
+          <h1 class="headline">Para e-commerce.<br>Segmentación dinámica + timing perfecto.</h1>
+          <p class="lead">
+            Para <b>E-commerce Managers</b> que necesitan subir retención y recompra sin aumentar el volumen de mensajes.
+            tadá! cruza <b>tiempo</b>, <b>valor</b> y <b>comportamiento</b> para mover clientes entre estados automáticamente
+            y activar decisiones en el momento exacto.
+          </p>
+
+          <div class="hero-actions">
+            <!-- UPDATED CTA -->
+            <a class="btn primary" href="#contacto">Probar con mi data</a>
+            <button class="btn" id="btnAutopilot">Autopilot 10s</button>
+            <span class="pill" title="Sin frameworks. Rápido de probar.">
+              <span class="dot"></span> MVP ready
+            </span>
+          </div>
+
+          <div class="micro">
+            Retención, recompra, winback, y menos fatiga de notificaciones.
+          </div>
+
+          <div class="logos" aria-label="Integraciones (placeholder)">
+            <div class="logo-pill">Shopify</div>
+            <div class="logo-pill">VTEX</div>
+            <div class="logo-pill">HubSpot</div>
+            <div class="logo-pill">WhatsApp</div>
+            <div class="logo-pill">Email</div>
+          </div>
+        </div>
+
+        <div class="panel demo" id="prototipo">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Prototipo interactivo</div>
+              <div class="panel-sub">
+                Mueve sliders y activa señales. Verás <b>segmento</b>, <b>etapa</b> y <b>acción sugerida</b>.
+              </div>
+            </div>
+            <span class="pill"><span class="dot"></span> live</span>
+          </div>
+
+          <div class="kpis" aria-live="polite">
+            <div class="kpi">
+              <div class="num" id="kpiEtapa">Activo</div>
+              <div class="lbl">Etapa (lifecycle)</div>
+            </div>
+            <div class="kpi">
+              <div class="num"><span id="kpiSegmento">Probable recompra</span></div>
+              <div class="lbl">Etiqueta predictiva</div>
+            </div>
+            <div class="kpi">
+              <div class="num">$<span id="kpiTicket">92</span></div>
+              <div class="lbl">Ticket promedio</div>
+            </div>
+          </div>
+
+          <div class="seg-grid">
+            <div class="control-row">
+              <div class="control">
+                <label for="recencia">
+                  Recencia
+                  <span class="value"><span id="vRecencia">7</span>d</span>
+                </label>
+                <input id="recencia" type="range" min="1" max="60" value="7" />
+              </div>
+
+              <div class="control">
+                <label for="frecuencia">
+                  Frecuencia (compras/mes)
+                  <span class="value"><span id="vFrecuencia">2</span></span>
+                </label>
+                <input id="frecuencia" type="range" min="0" max="8" value="2" />
+              </div>
+
+              <div class="control">
+                <label for="ticket">
+                  Ticket promedio
+                  <span class="value">$<span id="vTicket">92</span></span>
+                </label>
+                <input id="ticket" type="range" min="20" max="300" value="92" />
+              </div>
+
+              <div class="control">
+                <label for="ciclo">
+                  Ciclo estimado (días)
+                  <span class="value"><span id="vCiclo">21</span>d</span>
+                </label>
+                <input id="ciclo" type="range" min="7" max="60" value="21" />
+              </div>
+            </div>
+
+            <div class="control">
+              <label>
+                Señales comportamentales
+                <span class="value" id="vSignal">ninguna</span>
+              </label>
+              <div class="signals" role="group" aria-label="Señales">
+                <div class="chip" data-signal="carrito_abandonado">Carrito abandonado</div>
+                <div class="chip" data-signal="nav_sin_compra">Navegación sin compra</div>
+                <div class="chip" data-signal="caida_frecuencia">Disminución en frecuencia</div>
+                <div class="chip" data-signal="alto_intento">Alto intento (revisó 3+ veces)</div>
+              </div>
+              <div class="micro" style="margin-top:10px;">
+                Tip UX: las señales tienen prioridad para forzar acciones “reactivas”.
+              </div>
+            </div>
+
+            <div class="result">
+              <div class="badge" title="Resultado principal">
+                <span class="mini-dot" aria-hidden="true"></span>
+                <span><b id="badgePrimary">Acción:</b> <span id="primaryAction">Educar + observar</span></span>
+              </div>
+
+              <div class="actionbox">
+                <div class="t" id="actionTitle">Qué haría tadá! ahora</div>
+                <div class="d" id="actionDesc">
+                  Mensaje útil en el momento de más receptividad, con frecuencia adaptativa.
+                </div>
+              </div>
+
+              <div class="explain" aria-label="Explicación de decisión">
+                <div class="row"><span>Etapa</span> <b id="exEtapa">Activo</b></div>
+                <div class="row"><span>Por qué</span> <b id="exWhy">recencia baja + hábito estable</b></div>
+                <div class="row"><span>Siguiente ventana</span> <b id="exWindow">en ~14 días</b></div>
+              </div>
+
+              <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button class="btn" id="btnRandom">Simular cliente</button>
+                <button class="btn primary" id="btnReset">Reset</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="metodologia">
+      <div class="container">
+        <div class="section-title">
+          <h2>Metodología (más intuitiva)</h2>
+          <div class="hint">Scrollea y verás el paso activo. Esto se siente como producto, no como documento.</div>
+        </div>
+
+        <div class="story">
+          <div class="panel sticky" aria-label="Resumen sticky">
+            <div class="panel-inner">
+              <span class="pill"><span class="dot"></span> 5 pasos · 3 capas</span>
+              <h3 style="margin:10px 0 6px; font-size:16px; letter-spacing:-.2px;">Lo que hace diferente a tadá!</h3>
+              <p style="margin:0; color:var(--muted); font-size:13px; line-height:1.6;">
+                No es “segmentar y ya”. Es <b>un sistema</b> que cruza capas y mueve clientes automáticamente.
+              </p>
+
+              <div class="progress" aria-label="Progreso">
+                <span class="pill" style="padding:5px 10px;"><span id="pLabel">Paso 1/5</span></span>
+                <div class="bar" aria-hidden="true"><span id="pBar"></span></div>
+              </div>
+
+              <div class="actionbox" style="margin-top:12px;">
+                <div class="t" id="storyTitle">Paso 1 — Ordenar la data</div>
+                <div class="d" id="storyDesc">
+                  Unificar compras y calcular recencia, frecuencia, ticket y señales. Sin esto no hay magia.
+                </div>
+              </div>
+
+              <div class="micro" style="margin-top:10px;">
+                UX: clic en cualquier tarjeta para fijarla.
+              </div>
+            </div>
+          </div>
+
+          <div class="cards" id="storyCards">
+            <article class="step-card active" data-step="1">
+              <div class="step-top">
+                <span class="step-num">01 · Ordenar la data</span>
+                <span class="pill">Base</span>
+              </div>
+              <div class="step-title">Primero estructura, luego segmentas</div>
+              <div class="step-desc">Unifica la identidad del cliente y deja listo el dataset para decisiones.</div>
+              <ul class="step-list">
+                <li>Unificar compras por cliente.</li>
+                <li>Recencia, frecuencia, ticket promedio.</li>
+                <li>Categorías y eventos (carrito abandonado).</li>
+              </ul>
+            </article>
+
+            <article class="step-card" data-step="2">
+              <div class="step-top">
+                <span class="step-num">02 · Segmentación estructural</span>
+                <span class="pill">Radiografía</span>
+              </div>
+              <div class="step-title">Segmentos simples que sí sirven</div>
+              <div class="step-desc">Usa variables que el negocio entiende y puede activar.</div>
+              <ul class="step-list">
+                <li>Frecuencia, última compra, valor.</li>
+                <li>Categoría favorita.</li>
+                <li>Base para priorización.</li>
+              </ul>
+            </article>
+
+            <article class="step-card" data-step="3">
+              <div class="step-top">
+                <span class="step-num">03 · Capa predictiva</span>
+                <span class="pill">Anticipación</span>
+              </div>
+              <div class="step-title">El “cuándo” se vuelve ventaja</div>
+              <div class="step-desc">Estimas el ciclo de compra y predices el siguiente momento probable.</div>
+              <ul class="step-list">
+                <li>Ciclo estimado por cliente.</li>
+                <li>Ventana de recompra.</li>
+                <li>Etiquetas: Activo / En riesgo / Probable recompra / Dormido.</li>
+              </ul>
+            </article>
+
+            <article class="step-card" data-step="4">
+              <div class="step-top">
+                <span class="step-num">04 · Capa comportamental</span>
+                <span class="pill">Reactivo</span>
+              </div>
+              <div class="step-title">Señales que empujan acciones</div>
+              <div class="step-desc">Cuando el cliente “habla” con su comportamiento, el sistema responde.</div>
+              <ul class="step-list">
+                <li>Carrito abandonado.</li>
+                <li>Navegación sin compra.</li>
+                <li>Disminución en frecuencia.</li>
+              </ul>
+            </article>
+
+            <article class="step-card" data-step="5">
+              <div class="step-top">
+                <span class="step-num">05 · Etapas del cliente</span>
+                <span class="pill">Lifecycle</span>
+              </div>
+              <div class="step-title">Se mueve solo entre estados</div>
+              <div class="step-desc">Un sistema que organiza en el tiempo: no “listas”, sino “estados”.</div>
+              <ul class="step-list">
+                <li>Nuevo → Activo → Frecuente → VIP → En riesgo → Inactivo.</li>
+                <li>Movimiento automático por reglas.</li>
+                <li>Cruce: tiempo + valor + comportamiento.</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="por-que">
+      <div class="container">
+        <div class="section-title">
+          <h2>Por qué esto gana (sin volverte spam)</h2>
+          <div class="hint">Menos mensajes. Más relevancia. Más timing.</div>
+        </div>
+
+        <div class="feature-grid">
+          <div class="feature">
+            <div class="icon">⟡</div>
+            <h3>Frecuencia adaptativa</h3>
+            <p>Si no interactúa, baja la presión. Si muestra intención, aprovecha la ventana. Respeta atención.</p>
+          </div>
+          <div class="feature">
+            <div class="icon">◎</div>
+            <h3>Prioriza por valor</h3>
+            <p>Acciones distintas para VIP vs. clientes de bajo valor. La estrategia se nota en el P&L.</p>
+          </div>
+          <div class="feature">
+            <div class="icon">⚡</div>
+            <h3>Señales en tiempo real</h3>
+            <p>Carrito abandonado no es “otro email”. Es un flujo específico: fricción mínima + utilidad.</p>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:12px;">
+          <div class="panel-inner">
+            <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:center;">
+              <div>
+                <div style="font-weight:800; letter-spacing:-.2px;">Social proof (placeholder)</div>
+                <div style="color:var(--muted); font-size:13px; margin-top:4px; line-height:1.45;">
+                  “Reducimos volumen y subimos conversión porque dejamos de disparar a ciegas”.
+                </div>
+              </div>
+              <span class="pill"><span class="dot"></span> diseñado para e-commerce LATAM</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq">
+      <div class="container">
+        <div class="section-title">
+          <h2>FAQ</h2>
+          <div class="hint">Respuestas directas, sin humo.</div>
+        </div>
+
+        <div class="faq">
+          <details>
+            <summary>¿Esto es solo segmentación?</summary>
+            <p>
+              No. Es un sistema de segmentación dinámica que además sugiere activaciones por etapa y señales.
+              La diferencia es que los clientes <b>se mueven</b> entre estados automáticamente.
+            </p>
+          </details>
+          <details>
+            <summary>¿Cómo define “Probable recompra”?</summary>
+            <p>
+              Con un ciclo estimado por cliente (o por categoría) y una ventana. Si la recencia se acerca al ciclo,
+              se marca como probable recompra, y el contenido cambia: recordatorio útil, no descuento por reflejo.
+            </p>
+          </details>
+          <details>
+            <summary>¿Qué pasa si la marca no tiene datos perfectos?</summary>
+            <p>
+              Se arranca con señales mínimas (recencia, frecuencia, ticket) y luego se enriquece.
+              Lo importante es tener reglas claras y evolucionar.
+            </p>
+          </details>
+          <details>
+            <summary>¿Esto reemplaza el CRM / ESP?</summary>
+            <p>
+              No. tadá! es la capa que decide <b>cuándo</b> y <b>para quién</b>. Ejecuta vía tus canales:
+              email, WhatsApp, push, etc.
+            </p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section id="contacto">
+      <div class="container">
+        <div class="section-title">
+          <h2>Probar con mi data</h2>
+          <div class="hint">Arranquemos con 1 categoría primero.</div>
+        </div>
+
+        <div class="panel">
+          <div class="contact">
+            <div>
+              <div style="font-weight:820; letter-spacing:-.2px;">Probémoslo con tu data (1 categoría)</div>
+              <div style="color:var(--muted); font-size:13px; margin-top:4px; line-height:1.55;">
+                Déjanos tu correo y una nota breve (marca + categoría). Este formulario es placeholder.
+              </div>
+            </div>
+
+            <form id="contactForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+              <label class="sr-only" for="email">Correo</label>
+              <input id="email" class="field" required type="email" placeholder="tu@empresa.com" />
+              <label class="sr-only" for="note">Nota</label>
+              <input id="note" class="field" type="text" placeholder="Marca + categoría (ej. mascotas)" />
+              <button class="btn primary" type="submit">Enviar</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="micro" style="margin-top:12px;">
+          Si quieres, te lo dejo conectado a tu backend (Webhook, Zapier, Notion, etc.).
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="foot">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div class="logo" aria-hidden="true" style="width:28px;height:28px;border-radius:10px;"></div>
+          <div>tadá! — comunicación en el momento perfecto.</div>
+        </div>
+        <div>© <span id="year"></span> · minimal, claro, accionable</div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Floating CTA -->
+  <div class="floating" id="floatingCta" role="region" aria-label="CTA flotante">
+    <div class="left">
+      <span class="dot" aria-hidden="true"></span>
+      <span><b>Protip:</b> juega con el prototipo. Ajusta recencia y ciclo.</span>
+    </div>
+    <div class="right">
+      <span class="tiny" id="floatingState">Etapa: Activo</span>
+      <a class="btn primary" href="#contacto">Probar con mi data</a>
+    </div>
+  </div>
+
+  <script>
+    // Theme toggle
+    const themeToggle = document.getElementById("themeToggle");
+    themeToggle.addEventListener("click", () => {
+      const root = document.documentElement;
+      const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      localStorage.setItem("tada_theme", next);
+    });
+    (function(){
+      const saved = localStorage.getItem("tada_theme");
+      if(saved) document.documentElement.setAttribute("data-theme", saved);
+    })();
+
+    // Year
+    document.getElementById("year").textContent = new Date().getFullYear();
+
+    // Demo state
+    const $ = (id) => document.getElementById(id);
+
+    const recencia = $("recencia");
+    const frecuencia = $("frecuencia");
+    const ticket = $("ticket");
+    const ciclo = $("ciclo");
+
+    const vRecencia = $("vRecencia");
+    const vFrecuencia = $("vFrecuencia");
+    const vTicket = $("vTicket");
+    const vCiclo = $("vCiclo");
+
+    const kpiEtapa = $("kpiEtapa");
+    const kpiSegmento = $("kpiSegmento");
+    const kpiTicket = $("kpiTicket");
+
+    const vSignal = $("vSignal");
+    const chips = Array.from(document.querySelectorAll(".chip"));
+
+    const primaryAction = $("primaryAction");
+    const actionTitle = $("actionTitle");
+    const actionDesc = $("actionDesc");
+    const exEtapa = $("exEtapa");
+    const exWhy = $("exWhy");
+    const exWindow = $("exWindow");
+    const floatingState = $("floatingState");
+
+    const btnRandom = $("btnRandom");
+    const btnReset = $("btnReset");
+    const btnAutopilot = $("btnAutopilot");
+
+    const floatingCta = $("floatingCta");
+
+    const state = {
+      recencia: 7,
+      frecuencia: 2,
+      ticket: 92,
+      ciclo: 21,
+      signal: "ninguna"
+    };
+
+    function setSignal(sig){
+      state.signal = sig;
+      vSignal.textContent = sig.replaceAll("_"," ");
+      chips.forEach(c => c.classList.toggle("active", c.dataset.signal === sig));
+    }
+
+    function inferEtapaAndLabel(){
+      // Etapa base por recencia
+      let etapa = "Activo";
+      if(state.recencia > 35) etapa = "Inactivo";
+      else if(state.recencia > 14) etapa = "En riesgo";
+
+      // Overrides por frecuencia y valor
+      if(state.frecuencia >= 4) etapa = "Frecuente";
+      if(state.ticket >= 180) etapa = "VIP";
+
+      // Nuevo: si es ultra reciente y poca frecuencia
+      if(state.recencia <= 3 && state.frecuencia <= 1) etapa = "Nuevo";
+
+      // Señales comportamentales fuerzan respuesta
+      if(state.signal === "carrito_abandonado") etapa = "En riesgo";
+      if(state.signal === "caida_frecuencia" && etapa !== "Inactivo") etapa = "En riesgo";
+
+      // Etiqueta predictiva: Probable recompra si cerca del ciclo
+      let label = "Activo";
+      const dist = Math.abs(state.recencia - state.ciclo);
+      if(state.recencia > 45) label = "Dormido";
+      else if(dist <= 3) label = "Probable recompra";
+      else if(state.recencia > state.ciclo + 5) label = "En riesgo";
+
+      return { etapa, label, dist };
+    }
+
+    function suggest(etapa, label){
+      let action = "Educar + observar";
+      let title = "Qué haría tadá! ahora";
+      let desc = "Mensaje útil en el momento de más receptividad, con frecuencia adaptativa.";
+
+      if(state.signal === "carrito_abandonado"){
+        action = "Recuperar carrito (suave)";
+        title = "Recuperación con fricción mínima";
+        desc = "Recordatorio útil + link directo. Si no responde, no insistas. Cambia canal o pausa.";
+      } else if(state.signal === "nav_sin_compra"){
+        action = "Ayudar a decidir";
+        title = "Intención alta: quita dudas";
+        desc = "Comparación, reviews, beneficios reales. Un mensaje, bien hecho.";
+      } else if(etapa === "VIP"){
+        action = "Experiencia premium";
+        title = "Trato VIP (no descuento automático)";
+        desc = "Acceso anticipado, bundles inteligentes, beneficios por lealtad. Mantén exclusividad.";
+      } else if(etapa === "Frecuente"){
+        action = "Reforzar hábito";
+        title = "Consolidar recurrencia";
+        desc = "Cross-sell contextual + recordatorio de reposición según ciclo real (por categoría).";
+      } else if(label === "Probable recompra"){
+        action = "Recordatorio justo a tiempo";
+        title = "Ventana de recompra";
+        desc = "Mensaje corto y útil. Si hay oferta, que sea relevante y discreta.";
+      } else if(etapa === "En riesgo"){
+        action = "Winback leve";
+        title = "Recuperación sin spam";
+        desc = "Valor real: guía, recomendación o incentivo pequeño. Si no responde, baja frecuencia.";
+      } else if(etapa === "Inactivo"){
+        action = "Reintroducción gradual";
+        title = "Volver sin invadir";
+        desc = "Reactivar con 1 historia fuerte o producto ancla. Si no hay señal, pausa más tiempo.";
+      } else if(etapa === "Nuevo"){
+        action = "Onboarding";
+        title = "Primera victoria rápida";
+        desc = "Recomendación clara + confianza. Que vuelva pronto, sin bombardear.";
+      }
+
+      return { action, title, desc };
+    }
+
+    function render(){
+      vRecencia.textContent = state.recencia;
+      vFrecuencia.textContent = state.frecuencia;
+      vTicket.textContent = state.ticket;
+      vCiclo.textContent = state.ciclo;
+
+      const { etapa, label } = inferEtapaAndLabel();
+      const s = suggest(etapa, label);
+
+      kpiEtapa.textContent = etapa;
+      kpiSegmento.textContent = label;
+      kpiTicket.textContent = state.ticket;
+
+      primaryAction.textContent = s.action;
+      actionTitle.textContent = s.title;
+      actionDesc.textContent = s.desc;
+
+      exEtapa.textContent = etapa;
+
+      let why = "equilibrio estable";
+      if(state.signal !== "ninguna") why = "señal comportamental activa";
+      else if(etapa === "VIP") why = "valor alto (ticket elevado)";
+      else if(etapa === "Frecuente") why = "frecuencia alta (hábito)";
+      else if(etapa === "En riesgo") why = "recencia subiendo (pierde ritmo)";
+      else if(etapa === "Inactivo") why = "recencia alta (desconexión)";
+      else if(etapa === "Nuevo") why = "primeras compras (historial corto)";
+      exWhy.textContent = why;
+
+      const win = (label === "Probable recompra")
+        ? "hoy / mañana (si hay intención)"
+        : `en ~${Math.max(1, Math.round(state.ciclo - state.recencia))} días`;
+      exWindow.textContent = win;
+
+      floatingState.textContent = `Etapa: ${etapa}`;
+    }
+
+    function bindRange(el, key){
+      el.addEventListener("input", () => {
+        state[key] = Number(el.value);
+        render();
+      });
+    }
+    bindRange(recencia, "recencia");
+    bindRange(frecuencia, "frecuencia");
+    bindRange(ticket, "ticket");
+    bindRange(ciclo, "ciclo");
+
+    chips.forEach(c => {
+      c.addEventListener("click", () => {
+        const sig = c.dataset.signal;
+        setSignal(state.signal === sig ? "ninguna" : sig);
+        render();
+      });
+    });
+
+    function randomize(){
+      state.recencia = Math.max(1, Math.round(1 + Math.random()*60));
+      state.frecuencia = Math.max(0, Math.round(Math.random()*8));
+      state.ticket = Math.round(20 + Math.random()*300);
+      state.ciclo = Math.max(7, Math.round(7 + Math.random()*60));
+
+      const r = Math.random();
+      if(r < 0.18) setSignal("carrito_abandonado");
+      else if(r < 0.30) setSignal("nav_sin_compra");
+      else if(r < 0.40) setSignal("caida_frecuencia");
+      else if(r < 0.48) setSignal("alto_intento");
+      else setSignal("ninguna");
+
+      recencia.value = state.recencia;
+      frecuencia.value = state.frecuencia;
+      ticket.value = state.ticket;
+      ciclo.value = state.ciclo;
+
+      render();
+    }
+
+    btnRandom.addEventListener("click", () => randomize());
+    btnReset.addEventListener("click", () => {
+      state.recencia = 7; state.frecuencia = 2; state.ticket = 92; state.ciclo = 21;
+      setSignal("ninguna");
+      recencia.value = 7; frecuencia.value = 2; ticket.value = 92; ciclo.value = 21;
+      render();
+    });
+
+    // Autopilot
+    let autopilotTimer = null;
+    btnAutopilot.addEventListener("click", () => {
+      if(autopilotTimer){
+        clearInterval(autopilotTimer);
+        autopilotTimer = null;
+        btnAutopilot.textContent = "Autopilot 10s";
+        return;
+      }
+      btnAutopilot.textContent = "Detener";
+      const endAt = Date.now() + 10000;
+      autopilotTimer = setInterval(() => {
+        randomize();
+        if(Date.now() > endAt){
+          clearInterval(autopilotTimer);
+          autopilotTimer = null;
+          btnAutopilot.textContent = "Autopilot 10s";
+        }
+      }, 900);
+      document.getElementById("prototipo").scrollIntoView({behavior:"smooth", block:"center"});
+    });
+
+    // Contact form placeholder
+    document.getElementById("contactForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      alert("Listo. (Placeholder) Conecta este form a tu backend / webhook.");
+      e.target.reset();
+    });
+
+    // Story scrollytelling
+    const cards = Array.from(document.querySelectorAll(".step-card"));
+    const pLabel = document.getElementById("pLabel");
+    const pBar = document.getElementById("pBar");
+    const storyTitle = document.getElementById("storyTitle");
+    const storyDesc = document.getElementById("storyDesc");
+
+    const storyCopy = {
+      1: { t: "Paso 1 — Ordenar la data", d: "Unificar compras, calcular recencia/frecuencia/ticket y señales. Sin esto, no hay segmentación seria." },
+      2: { t: "Paso 2 — Segmentación base", d: "Segmentos simples que el negocio entiende y puede activar: tiempo, valor y categoría." },
+      3: { t: "Paso 3 — Ciclo de recompra", d: "Detecta periodicidad y predice ventanas. Aquí aparece la anticipación: probable recompra." },
+      4: { t: "Paso 4 — Señales", d: "Carrito, navegación, caída de frecuencia. La segmentación deja de ser descriptiva y se vuelve reactiva." },
+      5: { t: "Paso 5 — Lifecycle", d: "Estados que se mueven solos: Nuevo → Activo → Frecuente → VIP → En riesgo → Inactivo." },
+    };
+
+    let pinnedStep = null;
+
+    function setActiveStep(step){
+      cards.forEach(c => c.classList.toggle("active", Number(c.dataset.step) === step));
+      pLabel.textContent = `Paso ${step}/5`;
+      pBar.style.width = `${(step/5)*100}%`;
+      storyTitle.textContent = storyCopy[step].t;
+      storyDesc.textContent = storyCopy[step].d;
+    }
+
+    cards.forEach(c => {
+      c.addEventListener("click", () => {
+        const s = Number(c.dataset.step);
+        pinnedStep = (pinnedStep === s) ? null : s;
+        setActiveStep(s);
+      });
+    });
+
+    const observer = new IntersectionObserver((entries) => {
+      if(pinnedStep) return;
+      const visible = entries
+        .filter(e => e.isIntersecting)
+        .sort((a,b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if(visible){
+        setActiveStep(Number(visible.target.dataset.step));
+      }
+    }, { threshold: [0.25, 0.45, 0.65] });
+
+    cards.forEach(c => observer.observe(c));
+
+    // Floating CTA hide near footer
+    const footer = document.querySelector("footer");
+    const fObs = new IntersectionObserver((entries) => {
+      const nearFooter = entries.some(e => e.isIntersecting);
+      floatingCta.classList.toggle("hide", nearFooter);
+    }, { threshold: 0.12 });
+    fObs.observe(footer);
+
+    // init
+    setSignal("ninguna");
+    render();
+    setActiveStep(1);
+  </script>
+</body>
+</html>
